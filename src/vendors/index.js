@@ -81,6 +81,7 @@ export function createVendors(ctx) {
     animated.push({
       vendor,
       head: vendor.getObjectByName('head'),
+      arm: vendor.getObjectByName('armR'),
       yaw,
       phase: ctx.rng() * Math.PI * 2,
       period: range(ctx.rng, 11, 19),   // seconds between leans
@@ -99,7 +100,7 @@ export function createVendors(ctx) {
 
   ctx.scene.add(group);
 
-  // Gentle sway always, plus an occasional lean on the counter.
+  // Gentle sway always, plus an occasional lean on the counter, then a wave.
   ctx.addUpdater((dt, t) => {
     for (const a of animated) {
       const cyc = (t + a.offset) % a.period;
@@ -109,6 +110,11 @@ export function createVendors(ctx) {
       a.vendor.rotation.z = Math.sin(t * 0.8 + a.phase) * 0.03;
       a.head.rotation.y = Math.sin(t * 0.7 + a.phase) * 0.35 * (1 - lean);
       a.head.rotation.x = -lean * 0.25 + Math.sin(t * 1.1 + a.phase) * 0.04;
+      // Wave for 3 s halfway between leans.
+      const w = (cyc - a.period / 2) / 3;
+      const raise = w > 0 && w < 1 ? Math.min(1, Math.sin(Math.PI * w) * 2) : 0;
+      a.arm.rotation.x = -raise * 1.7;
+      a.arm.rotation.z = raise * Math.sin(t * 9) * 0.4;
     }
   });
 

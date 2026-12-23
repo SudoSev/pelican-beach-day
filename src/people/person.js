@@ -4,7 +4,7 @@ import { toon } from '../util/materials.js';
 import { pick, range } from '../util/rng.js';
 
 // Chunky low-poly people. Everything is flat vertex colors so a whole person is
-// three merged geometries (body, head, right arm) and the crowd can merge many
+// four merged geometries (body, head, two arms) and the crowd can merge many
 // people into one mesh. Local frame: feet at the origin, facing +Z, left hand +X.
 
 // Very light to very dark.
@@ -103,9 +103,9 @@ function chooseLook(rng, age, pose, over = {}) {
 }
 
 // ---- geometry --------------------------------------------------------------
-// Returns { body, head, armR, headPivot, armPivot, look }: three merged
-// BufferGeometries (position, normal, color) in the person's local frame, plus
-// the neck and right-shoulder points they should rotate around.
+// Returns { body, head, armR, armL, headPivot, armPivot, armPivotL, look }:
+// merged BufferGeometries (position, normal, color) in the person's local frame,
+// plus the neck and shoulder points they should rotate around.
 export function buildPerson(rng, { age = 'adult', pose = 'stand', look: over } = {}) {
   const look = chooseLook(rng, age, pose, over);
   const kid = age === 'kid', senior = age === 'senior';
@@ -130,7 +130,7 @@ export function buildPerson(rng, { age = 'adult', pose = 'stand', look: over } =
   // Upper body leans forward about the hips (seniors).
   const upper = trs(0, hipY, 0, 1, 1, 1, stoop).multiply(trs(0, -hipY, 0));
   const root = new THREE.Matrix4().makeScale(scale, scale, scale);
-  const parts = { body: [], head: [], arm: [] };
+  const parts = { body: [], head: [], arm: [], armL: [] };
   const add = (group, geo, color, local, isUpper = true) => {
     const m = root.clone();
     if (isUpper && group !== 'lowerOnly') m.multiply(upper);
@@ -170,13 +170,13 @@ export function buildPerson(rng, { age = 'adult', pose = 'stand', look: over } =
   const shoe = look.barefoot && type !== 'longpants' ? skin : type === 'longpants' ? DARK : pick(rng, OUTFIT_COLORS);
   for (const sx of [1, -1]) limb('body', false, sx * hipX, hipY + (sit ? 0 : 0.02), 0, legW, legW * 1.1, legLen, legSegs, legTilt, 0, shoe);
 
-  // ---- arms (left is part of the body; right is its own mesh)
+  // ---- arms
   const sleeve = shirty ? 0.4 : type === 'sundress' ? 0.12 : 0;
   const armSegs = sleeve ? [[sleeve, top], [1 - sleeve, skin]] : [[1, skin]];
   const armLen = 0.6;
   const shoulderY = torsoTop - 0.08;
   const leftTilt = sit ? -0.9 : senior && look.cane ? -0.45 : 0;
-  limb('body', true, shoulderX, shoulderY, 0, armW, armW * 1.1, armLen, armSegs, leftTilt, 0.07);
+  limb('armL', true, shoulderX, shoulderY, 0, armW, armW * 1.1, armLen, armSegs, leftTilt, 0.07);
   limb('arm', true, -shoulderX, shoulderY, 0, armW, armW * 1.1, armLen, armSegs, 0, -0.07);
 
   // ---- cane (seniors): rests on the ground by the left hand
@@ -230,30 +230,29 @@ export function buildPerson(rng, { age = 'adult', pose = 'stand', look: over } =
   const through = (x, y, z) => _v.set(x, y, z).applyMatrix4(upper).applyMatrix4(root).clone();
   const headPivot = through(0, torsoTop - 0.02, 0);
   const armPivot = through(-shoulderX, shoulderY, 0);
+  const armPivotL = through(shoulderX, shoulderY, 0);
 
-  let body = merge(parts.body), head = merge(parts.head), armR = merge(parts.arm);
+  let body = merge(parts.body), head = merge(parts.head), armR = merge(parts.arm), armL = merge(parts.armL);
   const tow = towelPieces.map(([g, c, m]) => piece(g, c, m));
   if (pose === 'lie') {
     // Lay the standing figure on its back, head toward -Z, centered on the towel.
     const lay = trs(0, 0, 0, 1, 1, 1, -Math.PI / 2);
-    for (const g of [body, head, armR]) g.applyMatrix4(lay);
-    headPivot.applyMatrix4(lay);
-    armPivot.applyMatrix4(lay);
+    for (const g of [body, head, armR, armL]) g.applyMatrix4(lay);
+    for (const v of [headPivot, armPivot, armPivotL]) v.applyMatrix4(lay);
     const bb = new THREE.Box3().setFromBufferAttribute(body.attributes.position).union(new THREE.Box3().setFromBufferAttribute(head.attributes.position));
     const shift = trs(0, 0.035 - bb.min.y, -(bb.min.z + bb.max.z) / 2);
-    for (const g of [body, head, armR]) g.applyMatrix4(shift);
-    headPivot.applyMatrix4(shift);
-    armPivot.applyMatrix4(shift);
+    for (const g of [body, head, armR, armL]) g.applyMatrix4(shift);
+    for (const v of [headPivot, armPivot, armPivotL]) v.applyMatrix4(shift);
   }
   if (tow.length) body = merge([body, ...tow]);
-  return { body, head, armR, headPivot, armPivot, look };
+  return { body, head, armR, armL, headPivot, armPivot, armPivotL, look };
 }
 
 // ---- real scene-graph person (vendors, anything that wants a plain Group) ---
 const bodyMaterial = () => toon(0xffffff, { vertexColors: true });
 
 export function createPerson(rng, opts = {}) {
-  const { body, head, armR, headPivot, armPivot, look } = buildPerson(rng, opts);
+  const { body, head, armR, armL, headPivot, armPivot, armPivotL, look } = buildPerson(rng, opts);
   const group = new THREE.Group();
   const bodyMesh = new THREE.Mesh(body, bodyMaterial());
   bodyMesh.castShadow = true;
@@ -267,11 +266,12 @@ export function createPerson(rng, opts = {}) {
   };
   const headMesh = part(head, headPivot);
   const armMesh = part(armR, armPivot);
-  group.add(bodyMesh, headMesh, armMesh);
+  const armMeshL = part(armL, armPivotL);
+  group.add(bodyMesh, headMesh, armMesh, armMeshL);
   group.userData.look = look;
   return {
     group,
-    parts: { torso: bodyMesh, head: headMesh, armL: bodyMesh, armR: armMesh, legL: bodyMesh, legR: bodyMesh },
+    parts: { torso: bodyMesh, head: headMesh, armL: armMeshL, armR: armMesh, legL: bodyMesh, legR: bodyMesh },
     look,
   };
 }

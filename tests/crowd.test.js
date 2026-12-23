@@ -6,6 +6,7 @@ import { createLayout } from '../src/util/layout.js';
 import { heightAt } from '../src/world/terrain.js';
 import { createCrowd } from '../src/people/crowd.js';
 import { createPerson } from '../src/people/person.js';
+import { IDLE_KINDS } from '../src/people/idle.js';
 
 function stubCtx() {
   const track = createTrack();
@@ -49,7 +50,7 @@ describe('createCrowd', () => {
   it('returns 60 people and registers exactly one updater', () => {
     expect(people.length).toBe(60);
     expect(ctx.updaters.length).toBe(1);
-    for (const p of people) expect(['pacer', 'looker', 'waver', 'sitter']).toContain(p.kind);
+    for (const p of people) expect(IDLE_KINDS).toContain(p.kind);
   });
   it('includes kids, adults and seniors', () => {
     expect(new Set(people.map((p) => p.age))).toEqual(new Set(['kid', 'adult', 'senior']));

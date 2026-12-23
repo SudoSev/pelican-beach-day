@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mulberry32, SEED } from '../src/util/rng.js';
-import { createIdle, idlePose } from '../src/people/idle.js';
+import { createIdle, idlePose, IDLE_KINDS } from '../src/people/idle.js';
 
 const sample = (idle, seconds, step = 0.05) => {
   const out = [];
@@ -48,6 +48,20 @@ describe('idle', () => {
     expect(Math.max(...raises)).toBeGreaterThan(0.9);
     expect(Math.min(...raises)).toBeGreaterThanOrEqual(0);
     expect(Math.min(...raises)).toBeLessThan(0.05);
+  });
+
+  it('cheer jumps with both arms up, and lands again', () => {
+    const poses = sample(createIdle(mulberry32(SEED), 'cheer'), 30);
+    expect(Math.max(...poses.map((p) => p.hop))).toBeGreaterThan(0.2);
+    expect(Math.min(...poses.map((p) => p.hop))).toBe(0);
+    expect(Math.max(...poses.map((p) => Math.min(p.armRaise, p.armRaiseL)))).toBeGreaterThan(0.9);
+  });
+
+  it('keeps every kind moving', () => {
+    for (const kind of IDLE_KINDS) {
+      const poses = sample(createIdle(mulberry32(SEED), kind), 5);
+      expect(new Set(poses.map((p) => p.headYaw.toFixed(2))).size).toBeGreaterThan(10);
+    }
   });
 
   it('gives 20 idles from one rng pairwise distinct phase offsets', () => {
