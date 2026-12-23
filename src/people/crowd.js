@@ -7,8 +7,8 @@ import { createIdle, idlePose } from './idle.js';
 
 // The whole crowd is ONE mesh (2 draw calls with its shadow pass). Every person
 // is baked into a shared vertex-colored geometry in their own local frame, and
-// a small vertex-shader hook places, turns, tilts the head of and raises the
-// right arm of each person from a per-person data texture that the updater
+// a small vertex-shader hook places, turns, turns the head of and raises the
+// arms of each person from a per-person data texture that the updater
 // refreshes once per frame. people[i].group is an empty Group that mirrors the
 // person's current world position and yaw (handy for tests, cameras, queues).
 
@@ -18,22 +18,38 @@ const MIN_H = 0.16; // keep feet above the lapping water line
 // ---- shader hook ----------------------------------------------------------
 const ANIM_GLSL = /* glsl */ `
 attribute float aPerson;
-attribute vec4 aPivot; // xyz = pivot, w = part (0 body, 1 head, 2 right arm)
+// xyz = pivot, w = part (0 body, 1 head, 2 right arm, 3 left arm); negative when lying down
+attribute vec4 aPivot;
 uniform sampler2D uCrowd;
+// Rotate a 2D pair by angle a.
+vec2 spin(vec2 v, float a) {
+  return mat2(cos(a), sin(a), -sin(a), cos(a)) * v;
+}
 void crowdAnim(inout vec3 p, inout vec3 n) {
   int id = int(aPerson + 0.5);
   vec4 a = texelFetch(uCrowd, ivec2(id, 0), 0); // world xyz, yaw
-  vec4 b = texelFetch(uCrowd, ivec2(id, 1), 0); // head pitch (rad), arm angle (rad)
-  if (aPivot.w > 0.5) {
+  vec4 b = texelFetch(uCrowd, ivec2(id, 1), 0); // head pitch, right arm, left arm, head yaw (rad)
+  float part = abs(aPivot.w);
+  bool lying = aPivot.w < 0.0;
+  if (part > 0.5) {
     vec3 r = p - aPivot.xyz;
-    if (aPivot.w < 1.5) {
-      float c = cos(-b.x), s = sin(-b.x);
-      r = vec3(r.x, r.y * c - r.z * s, r.y * s + r.z * c);
-      n = vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c);
+    if (part < 1.5) {
+      // A lying head rolls about the body's long axis (z) instead of turning about y.
+      if (lying) {
+        r.xy = spin(r.xy, b.w); n.xy = spin(n.xy, b.w);
+      } else {
+        r.yz = spin(r.yz, -b.x); n.yz = spin(n.yz, -b.x);
+        r.zx = spin(r.zx, b.w); n.zx = spin(n.zx, b.w);
+      }
     } else {
-      float c = cos(-b.y), s = sin(-b.y);
-      r = vec3(r.x * c - r.y * s, r.x * s + r.y * c, r.z);
-      n = vec3(n.x * c - n.y * s, n.x * s + n.y * c, n.z);
+      float a = part < 2.5 ? -b.y : b.z;
+      // Lying arms point along +z, so they lift about x.
+      if (lying) {
+        float lift = -abs(a);
+        r.yz = spin(r.yz, lift); n.yz = spin(n.yz, lift);
+      } else {
+        r.xy = spin(r.xy, a); n.xy = spin(n.xy, a);
+      }
     }
     p = r + aPivot.xyz;
   }
@@ -131,8 +147,8 @@ export function createCrowd(ctx, count = 60, { queueSpots = [] } = {}) {
     return rec;
   }
   const left = (n) => count - records.length - n; // slots remaining after n more
-  const standKind = () => pick(rng, ['looker', 'looker', 'waver', 'waver', 'pacer']);
-  const groupKind = () => pick(rng, ['looker', 'looker', 'waver']);
+  const standKind = () => pick(rng, ['looker', 'waver', 'waver', 'cheer', 'cheer', 'pacer']);
+  const groupKind = () => pick(rng, ['looker', 'waver', 'cheer']);
 
   // ---- queue (vendor lines)
   const nq = queueSpots.length ? Math.min(queueSpots.length, Math.max(3, Math.round(count * 0.1)), count) : 0;
@@ -255,21 +271,21 @@ export function createCrowd(ctx, count = 60, { queueSpots = [] } = {}) {
   const n = records.length;
   const geos = [];
   for (const r of records) {
-    const parts = [[r.g.body, 0, null], [r.g.head, 1, r.g.headPivot], [r.g.armR, 2, r.g.armPivot]];
+    const parts = [[r.g.body, 0, null], [r.g.head, 1, r.g.headPivot], [r.g.armR, 2, r.g.armPivot], [r.g.armL, 3, r.g.armPivotL]];
     for (const [geo, part, pivot] of parts) {
       const g = geo.clone();
       const v = g.attributes.position.count;
       g.setAttribute('aPerson', new THREE.BufferAttribute(new Float32Array(v).fill(r.id), 1));
       const pv = new Float32Array(v * 4);
-      for (let i = 0; i < v; i++) pv.set([pivot?.x ?? 0, pivot?.y ?? 0, pivot?.z ?? 0, part], i * 4);
+      for (let i = 0; i < v; i++) pv.set([pivot?.x ?? 0, pivot?.y ?? 0, pivot?.z ?? 0, r.pose === 'lie' ? -part : part], i * 4);
       g.setAttribute('aPivot', new THREE.BufferAttribute(pv, 4));
       geos.push(g);
     }
   }
   const geometry = mergeGeometries(geos, false);
-  for (const r of records) { r.g.body.dispose(); r.g.head.dispose(); r.g.armR.dispose(); }
+  for (const r of records) for (const g of [r.g.body, r.g.head, r.g.armR, r.g.armL]) g.dispose();
 
-  const data = new Float32Array(n * 8); // row 0: x y z yaw; row 1: pitch armAngle
+  const data = new Float32Array(n * 8); // row 0: x y z yaw; row 1: pitch armR armL headYaw
   const texture = new THREE.DataTexture(data, n, 2, THREE.RGBAFormat, THREE.FloatType);
   texture.minFilter = texture.magFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
@@ -295,19 +311,23 @@ export function createCrowd(ctx, count = 60, { queueSpots = [] } = {}) {
   function apply(t) {
     for (const r of records) {
       const i = r.id;
-      let x = r.base.x, z = r.base.z, yaw = r.yaw, pitch = 0, arm = 0;
-      if (r.pose !== 'lie') {
-        const p = idlePose(r.idle, t);
+      const p = idlePose(r.idle, t);
+      const lying = r.pose === 'lie';
+      let { x, y, z } = r.base, yaw = r.yaw;
+      // Lying people stay on their towel: only the head and an arm move.
+      if (!lying) {
         x += p.offsetX * Math.cos(r.yaw);
         z -= p.offsetX * Math.sin(r.yaw);
         yaw += p.yaw;
-        pitch = p.headPitch * DEG;
-        arm = p.armRaise * (2.5 + 0.35 * Math.sin(t * 9 + r.idle.phase));
-        r.group.position.set(x, r.base.y, z);
+        if (r.pose === 'stand') y += p.hop;
+        r.group.position.set(x, y, z);
         r.group.rotation.y = yaw;
       }
-      data.set([x, r.base.y, z, yaw], i * 4);
-      data.set([pitch, arm, 0, 0], (n + i) * 4);
+      const wave = (lying ? 1.7 : 2.5) + 0.35 * Math.sin(t * 9 + r.idle.phase);
+      // A cane stays in the left hand.
+      const armL = r.g.look.cane ? 0 : p.armRaiseL;
+      data.set([x, y, z, yaw], i * 4);
+      data.set([p.headPitch * DEG, p.armRaise * wave, armL * wave, p.headYaw], (n + i) * 4);
     }
     texture.needsUpdate = true;
   }

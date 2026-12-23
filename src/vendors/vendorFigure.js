@@ -27,10 +27,8 @@ export function createVendorFigure(rng) {
     part(capsule, shirt, { y: 1.05, sx: 0.25, sy: 0.22, sz: 0.2 }),
     part(box, apron, { y: 0.98, z: 0.2, sx: 0.4, sy: 0.55, sz: 0.04 }),
     part(box, apron, { y: 1.3, z: 0.2, sx: 0.2, sy: 0.14, sz: 0.04 }),
-    // Arms reach forward over the counter.
-    part(capsule, shirt, { x: -0.3, y: 1.1, z: 0.14, rx: 1.0, sx: 0.07, sy: 0.17, sz: 0.07 }),
-    part(capsule, shirt, { x: 0.3, y: 1.1, z: 0.14, rx: 1.0, sx: 0.07, sy: 0.17, sz: 0.07 }),
-    part(sphere, skin, { x: -0.3, y: 1.0, z: 0.38, s: 0.07 }),
+    // Left arm reaches forward over the counter.
+    part(capsule, shirt, { x: 0.3, y: 1.11, z: 0.19, rx: -1.05, sx: 0.07, sy: 0.15, sz: 0.07 }),
     part(sphere, skin, { x: 0.3, y: 1.0, z: 0.38, s: 0.07 }),
   ]);
   const bodyMesh = mesh(body, toon(0xffffff, { vertexColors: true }), { cast: false, receive: false });
@@ -48,6 +46,15 @@ export function createVendorFigure(rng) {
   headMesh.name = 'head';
   headMesh.position.y = 1.4;
 
-  g.add(bodyMesh, headMesh);
+  // Right arm is built around the shoulder pivot so it can wave.
+  const arm = mergeParts([
+    part(capsule, shirt, { y: -0.11, z: 0.19, rx: -1.05, sx: 0.07, sy: 0.15, sz: 0.07 }),
+    part(sphere, skin, { y: -0.22, z: 0.38, s: 0.07 }),
+  ]);
+  const armMesh = mesh(arm, toon(0xffffff, { vertexColors: true }), { cast: false, receive: false });
+  armMesh.name = 'armR';
+  armMesh.position.set(-0.3, 1.22, 0);
+
+  g.add(bodyMesh, headMesh, armMesh);
   return g;
 }

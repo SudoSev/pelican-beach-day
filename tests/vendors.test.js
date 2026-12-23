@@ -186,12 +186,12 @@ describe('createProps', () => {
 });
 
 describe('budget', () => {
-  it('vendors + props stay under 40k triangles and ~20 meshes', () => {
+  it('vendors + props stay under 40k triangles and ~25 meshes', () => {
     const ctx = makeCtx();
     createVendors(ctx);
     createProps(ctx);
     const s = stats(ctx.scene);
     expect(s.tris).toBeLessThan(40000);
-    expect(s.meshes).toBeLessThanOrEqual(24);
+    expect(s.meshes).toBeLessThanOrEqual(29);
   });
 });

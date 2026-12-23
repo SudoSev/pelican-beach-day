@@ -1,10 +1,10 @@
 import { range } from '../util/rng.js';
 
-// Idle loops for crowd members. Nobody roams: each person repeats a small
+// Idle loops for crowd members. Everyone keeps looking around; beyond that each person repeats a small
 // four-beat cycle (rest, ease to B, hold B, ease back to A) at their own random
 // phase, so no two people move in sync. idlePose is pure: same idle + t, same pose.
 
-export const IDLE_KINDS = ['pacer', 'looker', 'waver', 'sitter'];
+export const IDLE_KINDS = ['pacer', 'looker', 'waver', 'cheer', 'sitter'];
 
 const smooth = (x) => {
   const t = Math.min(1, Math.max(0, x));
@@ -46,7 +46,13 @@ export function createIdle(rng, kind) {
       idle.moveBack = range(rng, 0.5, 0.8);
       idle.turn = range(rng, -0.4, 0.4);
       break;
-    case 'sitter': // shift position, glance, settle
+    case 'cheer': // jump up and down with both hands in the air
+      idle.holdA = range(rng, 1.5, 4);
+      idle.move = idle.moveBack = range(rng, 0.3, 0.5);
+      idle.holdB = range(rng, 2, 3.5);
+      idle.turn = range(rng, -0.4, 0.4);
+      break;
+    case 'sitter': // shift position, glance, wave, settle
       idle.holdA = range(rng, 4, 9);
       idle.move = idle.moveBack = range(rng, 1, 1.8);
       idle.holdB = range(rng, 3, 7);
@@ -63,10 +69,13 @@ export function createIdle(rng, kind) {
 }
 
 // -> { offsetX (m, along the person's local X), yaw (rad, added to their base
-// facing), headPitch (deg, positive = looking up), armRaise (0..1) }
+// facing), headPitch (deg, positive = looking up), headYaw (rad), armRaise
+// (right arm, 0..1), armRaiseL (left arm, 0..1), hop (m) }
 export function idlePose(idle, t) {
   const { s, dir } = beat(idle, t);
-  const pose = { offsetX: 0, yaw: 0, headPitch: 0, armRaise: 0 };
+  const pose = { offsetX: 0, yaw: 0, headPitch: 0, headYaw: 0, armRaise: 0, armRaiseL: 0, hop: 0 };
+  pose.headYaw = 0.6 * Math.sin(t * 0.8 + idle.phase * 3);
+  const sway = 0.25 * Math.sin(t * 0.6 + idle.phase * 2);
   switch (idle.kind) {
     case 'pacer': {
       pose.offsetX = idle.amp * (2 * s - 1);
@@ -77,17 +86,24 @@ export function idlePose(idle, t) {
     }
     case 'looker':
       pose.headPitch = idle.peak * s;
-      pose.yaw = idle.turn * s;
+      pose.yaw = idle.turn * s + sway;
       break;
     case 'waver':
       pose.armRaise = s;
       pose.headPitch = 6 * s;
-      pose.yaw = idle.turn * s;
+      pose.yaw = idle.turn * s + sway;
+      break;
+    case 'cheer':
+      pose.armRaise = pose.armRaiseL = s;
+      pose.hop = 0.28 * s * Math.abs(Math.sin(t * 6 + idle.phase));
+      pose.headPitch = 12 * s;
+      pose.yaw = idle.turn * s + sway;
       break;
     case 'sitter':
       pose.yaw = idle.turn * s;
       pose.offsetX = idle.shift * s;
       pose.headPitch = idle.glance * Math.sin(Math.PI * s);
+      pose.armRaise = s;
       break;
   }
   return pose;
