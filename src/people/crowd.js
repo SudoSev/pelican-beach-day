@@ -319,13 +319,14 @@ export function createCrowd(ctx, count = 60, { queueSpots = [] } = {}) {
         x += p.offsetX * Math.cos(r.yaw);
         z -= p.offsetX * Math.sin(r.yaw);
         yaw += p.yaw;
-        if (r.pose === 'stand') y += p.hop;
-        r.group.position.set(x, y, z);
         r.group.rotation.y = yaw;
       }
+      // A cane stays in the left hand and on the ground: no jumping with one.
+      const { cane } = r.g.look;
+      if (r.pose === 'stand' && !cane) y += p.hop;
       const wave = (lying ? 1.7 : 2.5) + 0.35 * Math.sin(t * 9 + r.idle.phase);
-      // A cane stays in the left hand.
-      const armL = r.g.look.cane ? 0 : p.armRaiseL;
+      const armL = cane ? 0 : p.armRaiseL;
+      if (!lying) r.group.position.set(x, y, z);
       data.set([x, y, z, yaw], i * 4);
       data.set([p.headPitch * DEG, p.armRaise * wave, armL * wave, p.headYaw], (n + i) * 4);
     }
