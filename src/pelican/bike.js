@@ -41,14 +41,14 @@ export function createBike() {
 
   const b = new PartBuilder();
   const tube = 0.032;
-  b.between(BB, seatCluster, tube, palette.bikeTeal);
-  b.between(BB, headLow, tube, palette.bikeTeal);
-  b.between(seatCluster, head, tube, palette.bikeTeal);
-  b.between(head, headLow, tube * 1.2, palette.bikeTealDark);
+  b.between(BB, seatCluster, tube, palette.bikeRed);
+  b.between(BB, headLow, tube, palette.bikeRed);
+  b.between(seatCluster, head, tube, palette.bikeRed);
+  b.between(head, headLow, tube * 1.2, palette.bikeRed);
   for (const x of [-0.05, 0.05]) {
-    b.between([x, BB[1], BB[2]], [x, R[1], R[2]], 0.02, palette.bikeTeal);
-    b.between([x, seatCluster[1], seatCluster[2]], [x, R[1], R[2]], 0.02, palette.bikeTeal);
-    b.between([x, headLow[1], headLow[2]], [x, F[1], F[2]], 0.022, palette.bikeTealDark);
+    b.between([x, BB[1], BB[2]], [x, R[1], R[2]], 0.02, palette.bikeRed);
+    b.between([x, seatCluster[1], seatCluster[2]], [x, R[1], R[2]], 0.02, palette.bikeRed);
+    b.between([x, headLow[1], headLow[2]], [x, F[1], F[2]], 0.022, palette.bikeRed);
   }
   // Seat post, saddle, stem, handlebar, grips.
   b.between(seatCluster, [0, S[1] - 0.03, S[2] - 0.02], 0.02, palette.chrome);
@@ -57,12 +57,12 @@ export function createBike() {
   b.between(BIKE.grips[0], BIKE.grips[1], 0.018, palette.chrome);
   for (const g of BIKE.grips) b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), palette.tire, { pos: g, rot: [0, 0, Math.PI / 2] });
   // Fenders.
-  b.add(new THREE.TorusGeometry(BIKE.wheelR + 0.03, 0.025, 4, 16, Math.PI * 0.55), palette.bikeTeal, { pos: R, rot: [0, Math.PI / 2, Math.PI * 0.3], scale: [1, 1, 2.4] });
+  b.add(new THREE.TorusGeometry(BIKE.wheelR + 0.03, 0.025, 4, 16, Math.PI * 0.55), palette.bikeRed, { pos: R, rot: [0, Math.PI / 2, Math.PI * 0.3], scale: [1, 1, 2.4] });
   // Chain loop (top and bottom runs) and rear cog.
   b.between([0.07, BB[1] + 0.1, BB[2]], [0.07, R[1] + 0.05, R[2]], 0.008, palette.headphone, 3);
   b.between([0.07, BB[1] - 0.1, BB[2]], [0.07, R[1] - 0.05, R[2]], 0.008, palette.headphone, 3);
   b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), palette.chrome, { pos: [0.07, R[1], R[2]], rot: [0, 0, Math.PI / 2] });
-  // Wicker basket on the front with a little blue fish in headphones.
+  // Wicker basket on the front with two fish standing in it.
   const bk = [0, 1.02, 0.66];
   const wick = palette.wicker;
   b.add(new THREE.BoxGeometry(0.42, 0.03, 0.32), wick, { pos: [bk[0], bk[1] - 0.12, bk[2]] });
@@ -72,13 +72,13 @@ export function createBike() {
   b.add(new THREE.BoxGeometry(0.025, 0.24, 0.32), wick, { pos: [bk[0] + 0.2, bk[1], bk[2]] });
   for (const y of [-0.06, 0.02, 0.1]) b.add(new THREE.BoxGeometry(0.44, 0.02, 0.34), 0xa86f2f, { pos: [bk[0], bk[1] + y, bk[2]] });
   b.between([0, 0.9, 0.5], [0, bk[1] - 0.12, bk[2] - 0.1], 0.012, palette.chrome);
-  const fish = [0.02, bk[1] + 0.15, bk[2]];
-  b.add(new THREE.SphereGeometry(0.11, 10, 8), palette.fishBlue, { pos: fish, scale: [0.8, 1, 1.25] });
-  b.add(new THREE.ConeGeometry(0.07, 0.12, 4), palette.fishBlue, { pos: [fish[0], fish[1] - 0.02, fish[2] - 0.17], rot: [Math.PI / 2, 0, 0], scale: [0.4, 1, 1.4] });
-  b.add(new THREE.SphereGeometry(0.03, 8, 6), palette.white, { pos: [fish[0] + 0.07, fish[1] + 0.04, fish[2] + 0.07] });
-  b.add(new THREE.SphereGeometry(0.016, 6, 4), palette.headphone, { pos: [fish[0] + 0.095, fish[1] + 0.045, fish[2] + 0.08] });
-  b.add(new THREE.TorusGeometry(0.1, 0.012, 4, 12, Math.PI), palette.headphone, { pos: [fish[0], fish[1] + 0.02, fish[2]] , rot: [0, Math.PI / 2, 0] });
-  for (const x of [-0.095, 0.095]) b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.035, 10), 0xe8574a, { pos: [fish[0] + x, fish[1] + 0.02, fish[2]], rot: [0, 0, Math.PI / 2] });
+  for (const [x, z, color, lean] of [[-0.07, -0.05, 0x8cc7b9, -0.2], [0.07, 0.06, 0xeea3a0, 0.3]]) {
+    b.add(new THREE.SphereGeometry(1, 12, 10), color, { pos: [x, bk[1] + 0.15, bk[2] + z], scale: [0.045, 0.16, 0.065], rot: [lean, 0, 0] });
+    for (const s of [-1, 1]) {
+      b.add(new THREE.ConeGeometry(0.035, 0.11, 6), color, { pos: [x, bk[1] + 0.33, bk[2] + z + lean * 0.18 + s * 0.035], rot: [Math.PI + s * 0.6, 0, 0], scale: [0.5, 1, 1] });
+      b.add(new THREE.SphereGeometry(0.012, 6, 4), palette.headphone, { pos: [x + s * 0.042, bk[1] + 0.21, bk[2] + z] });
+    }
+  }
   // Headlight under the basket.
   b.add(new THREE.CylinderGeometry(0.05, 0.04, 0.09, 10), palette.chrome, { pos: [0, 0.86, bk[2] + 0.17], rot: [Math.PI / 2, 0, 0] });
   b.add(new THREE.CircleGeometry(0.045, 10), palette.lightBeam, { pos: [0, 0.86, bk[2] + 0.216] });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBike, pedalPositions, BIKE } from './bike.js';
 import { createPelican, placeBone, PELICAN } from './pelican.js';
+import { addOutline } from './outline.js';
 import { solveTwoBone } from './ik.js';
 
 export const RIDER_SPEED = 5; // m/s
@@ -32,6 +33,7 @@ export function createRider(ctx, { startU = 0 } = {}) {
   const bike = createBike();
   const pelican = createPelican();
   group.add(bike.group, pelican.group);
+  addOutline(group);
   ctx.scene.add(group);
 
   const hips = PELICAN.hips.map((h) => new THREE.Vector3(...h));
@@ -94,7 +96,7 @@ export function createRider(ctx, { startU = 0 } = {}) {
 
     // Little life: bandana flutter and a gentle head bob with each pedal stroke.
     pelican.tails.rotation.y = Math.sin(t * 9) * 0.25;
-    pelican.tails.rotation.x = -0.25 + Math.sin(t * 7) * 0.08;
+    pelican.tails.rotation.x = Math.sin(t * 7) * 0.08;
     pelican.body.position.y = Math.abs(Math.sin(state.crank)) * 0.015;
   }
 
